@@ -397,8 +397,8 @@ function App() {
   return (
     <>
       <SEO
-        title="Antique Appraisers Near Me | Local & Online Options"
-        description="Compare local antique and furniture appraisers by city, or start Appraisily's professional online appraisal intake for a written report."
+        title="Antique Appraisers Near Me: Compare Local Experts by City"
+        description="Browse local antique appraisers across 100+ US cities by specialty, ISA/ASA credentials, and fee range—or upload photos for a signed online appraisal."
         schema={[
           generateHomePageSchema(),
           generateServiceSchema(),

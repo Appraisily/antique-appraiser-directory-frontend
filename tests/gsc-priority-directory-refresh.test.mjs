@@ -94,7 +94,7 @@ test('directory home routes near-me visitors to the measured city cohort and pai
   const bodyText = document.body.textContent.replace(/\s+/g, ' ').trim();
   const homeLinks = new Set([...document.querySelectorAll('a[href]')].map(link => link.getAttribute('href')));
 
-  assert.equal(document.title, 'Antique Appraisers Near Me | Local & Online Appraisal Options');
+  assert.equal(document.title, 'Antique Appraisers Near Me: Compare Local Experts by City');
   assert.match(bodyText, /antiques, furniture, art, and estates/i);
   assert.match(bodyText, /paid online appraisal provides a signed written valuation report/i);
   assert.ok([...homeLinks].some(href => href.startsWith('https://appraisily.com/start?')));

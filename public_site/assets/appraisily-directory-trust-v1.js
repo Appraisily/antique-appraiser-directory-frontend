@@ -89,8 +89,8 @@
     var title = null;
     var description = null;
     if (path === '/') {
-      title = 'Antique Appraisers Near Me | Local & Online Appraisal Options';
-      description = 'Find local antique and furniture appraiser listings by city, compare scope and credentials, or start Appraisily\'s paid online intake for a signed report.';
+      title = 'Antique Appraisers Near Me: Compare Local Experts by City';
+      description = 'Browse local antique appraisers across 100+ US cities by specialty, ISA/ASA credentials, and fee range—or upload photos for a signed online appraisal.';
     } else if (path === '/location/milwaukee/') {
       title = 'Antique Appraisal Options Serving Milwaukee & Nearby Areas';
       description = 'Review the currently listed appraisal option serving Milwaukee and nearby areas, including its Brown Deer location, or start with an online appraisal.';
