@@ -78,7 +78,7 @@ export function buildHeader(campaign, regular = false) {
     '<a class="adh-brand" href="/"><img src="/assets/appraisily-logo-monogram-64.png" alt="Appraisily" width="32" height="32"><span>Antique Directory</span></a>' +
     '<nav class="adh-nav" aria-label="Directory">' +
     '<a class="adh-browse" href="/location/" data-gtm-event="directory_cta" data-cta-kind="navigation" data-gtm-placement="header">Browse cities</a>' +
-    `<a class="adh-start" href="${startHref(campaign, regular)}" data-gtm-event="directory_cta" data-cta-kind="signed_report" data-gtm-placement="header">Start</a>` +
+    `<a class="adh-start" href="${startHref(campaign, regular)}" rel="nofollow" data-gtm-event="directory_cta" data-cta-kind="signed_report" data-gtm-placement="header">Start</a>` +
     '</nav></div></header>\n'
   );
 }
