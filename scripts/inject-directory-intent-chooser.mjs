@@ -59,10 +59,14 @@ function taggedUrl(pathname, campaign, content, extra = '') {
   );
 }
 
+function nofollowAttr(href) {
+  return /^https:\/\/appraisily\.com\/(?:start|insurance|screener)\?/i.test(String(href || '')) ? ' rel="nofollow"' : '';
+}
+
 function cityCard(title, copy, href, kind, cta) {
   return (
     '<a class="block rounded-lg border border-slate-200 bg-white p-4 text-inherit no-underline shadow-sm hover:shadow-md" ' +
-    `href="${href}" data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="intent_chooser">` +
+    `href="${href}"${nofollowAttr(href)} data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="intent_chooser">` +
     `<p class="font-bold text-slate-950">${title}</p>` +
     `<p class="mt-2 text-sm leading-relaxed text-slate-600">${copy}</p>` +
     `<span class="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white">${cta}</span>` +
@@ -73,7 +77,7 @@ function cityCard(title, copy, href, kind, cta) {
 function occasionLink(label, detail, href, kind) {
   return (
     '<a class="block rounded-lg border border-slate-200 bg-slate-50 p-4 text-inherit no-underline hover:bg-white" ' +
-    `href="${href}" data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="intent_occasion">` +
+    `href="${href}"${nofollowAttr(href)} data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="intent_occasion">` +
     `<p class="font-bold text-slate-950">${label}</p>` +
     `<p class="mt-1 text-sm leading-relaxed text-slate-600">${detail}</p>` +
     '</a>'
@@ -110,11 +114,11 @@ function chooserLink(label, href, kind, placement, primary = false) {
   const style = primary
     ? 'inline-flex min-h-[44px] items-center rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white no-underline'
     : 'inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-950 no-underline';
-  return `<a class="${style}" href="${href}" data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="${placement}">${label}</a>`;
+  return `<a class="${style}" href="${href}"${nofollowAttr(href)} data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="${placement}">${label}</a>`;
 }
 
 function inlineLink(label, href, kind, placement) {
-  return `<a class="font-semibold text-blue-700 underline underline-offset-2" href="${href}" data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="${placement}">${label}</a>`;
+  return `<a class="font-semibold text-blue-700 underline underline-offset-2" href="${href}"${nofollowAttr(href)} data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="${placement}">${label}</a>`;
 }
 
 export function buildCompactCityBlock(cityName, citySlug, facts) {
@@ -253,7 +257,7 @@ function buildHomeSupplement(campaign) {
 
 function indexLink(label, href, kind, placement) {
   return (
-    `<a href="${href}" data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="${placement}">` +
+    `<a href="${href}"${nofollowAttr(href)} data-gtm-event="directory_cta" data-cta-kind="${kind}" data-gtm-placement="${placement}">` +
     `${label}</a>`
   );
 }

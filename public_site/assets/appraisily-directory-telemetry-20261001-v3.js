@@ -124,7 +124,7 @@
     try {
       var userAgent = String(window.navigator && window.navigator.userAgent || '');
       if (window.navigator && window.navigator.webdriver) return true;
-      return /HeadlessChrome|PhantomJS|Playwright|Puppeteer|bot|crawler|spider|slurp|googlebot|bingpreview|facebookexternalhit|twitterbot|linkedinbot/i.test(userAgent);
+      return /HeadlessChrome|PhantomJS|Playwright|Puppeteer|bot|crawler|spider|slurp|googlebot|adsbot-google|mediapartners-google|google-inspectiontool|storebot-google|bingbot|bingpreview|applebot|duckduckbot|yandexbot|baiduspider|facebookexternalhit|twitterbot|linkedinbot/i.test(userAgent);
     } catch (_error) {
       return false;
     }
@@ -148,8 +148,9 @@
   }
 
   var synthetic = getSyntheticContext();
-  var vendorExcluded = Boolean(synthetic.marker) || isLikelyBot();
-  var journeyId = getJourneyId();
+  var crawlerTraffic = !synthetic.marker && isLikelyBot();
+  var vendorExcluded = Boolean(synthetic.marker) || crawlerTraffic;
+  var journeyId = crawlerTraffic ? '' : getJourneyId();
 
   function acquisitionContext() {
     var result = {};
@@ -195,7 +196,7 @@
   }
 
   function sendFirstParty(event, params, markRecent) {
-    if (!originalFetch || !event) return;
+    if (crawlerTraffic || !originalFetch || !event) return;
     var path = canonicalPath(params && params.page_path || window.location.pathname);
     if (markRecent) {
       var specific = bounded(params && params.cta_kind, 128)
@@ -295,11 +296,26 @@
     return params;
   }
 
+  function ensureNoFollow(link, target) {
+    if (!link || typeof link.getAttribute !== 'function' || typeof link.setAttribute !== 'function') return;
+    var path = String(target && target.pathname || '');
+    if (!/^\/(?:start|insurance|screener|inherited-objects|qualified-appraisals|sample-reports|contact)(?:\/|$)/i.test(path)) return;
+    var current = String(link.getAttribute('rel') || '').trim();
+    var tokens = current ? current.split(/\s+/).filter(Boolean) : [];
+    var lower = tokens.map(function (t) { return t.toLowerCase(); });
+    if (lower.indexOf('nofollow') < 0) {
+      tokens.push('nofollow');
+      link.setAttribute('rel', tokens.join(' '));
+    }
+  }
+
   function stampHandoff(link) {
     try {
       var target = new URL(readDomAttr(link, 'href'), window.location.origin);
       if (target.protocol !== 'https:' ||
           ['appraisily.com', 'articles.appraisily.com'].indexOf(target.hostname) < 0) return;
+      ensureNoFollow(link, target);
+      if (crawlerTraffic) return;
       var kind = surfaceContract().app === 'art_appraiser_directory_frontend' ? 'art_directory' : 'antique_directory';
       if (target.searchParams.get('utm_source') === 'directory') target.searchParams.set('utm_source', kind);
       target.searchParams.set('seo_site', kind);
@@ -323,7 +339,7 @@
   }
   // Legacy page patches replace links after DOM ready. Keep their owned handoffs
   // tagged too; the equality check above makes our own mutations idempotent.
-  if (window.MutationObserver) {
+  if (!crawlerTraffic && window.MutationObserver) {
     new window.MutationObserver(function (mutations) {
       mutations.forEach(function (mutation) {
         if (mutation.type === 'attributes' && mutation.target.tagName === 'A') stampHandoff(mutation.target);
