@@ -6,8 +6,10 @@ import path from 'node:path';
 import test from 'node:test';
 
 const SCRIPT = new URL('../scripts/remediate-art-directory-links.mjs', import.meta.url).pathname;
+// Use a slug that the art route registry will never publish: a real city (e.g. atlanta) became a
+// published route and stopped being "retired", which made this fixture a no-op.
 const RETIRED_ART_LOCATION =
-  '<a href="https://art-appraisers-directory.appraisily.com/location/atlanta/">Atlanta art appraisers</a>';
+  '<a href="https://art-appraisers-directory.appraisily.com/location/retired-fixture-city/">Retired fixture city art appraisers</a>';
 
 async function runFixture({ candidate, baseline, receipt }) {
   return spawnSync(process.execPath, [
