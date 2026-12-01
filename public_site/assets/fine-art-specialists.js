@@ -1,6 +1,11 @@
 (function preserveFineArtSpecialists() {
-  // City pages mounted by the client app replace the static document; keep the
+  // City pages mounted by the legacy client app replace the static document; keep the
   // authored fine-art specialist section visible after each client render.
+  // Static pages without the legacy client module bundle never replace #root, so
+  // skip attaching a document-wide MutationObserver and timers to protect INP.
+  if (!document.querySelector('script[type="module"][src*="/assets/index-"]')) {
+    return;
+  }
   const selector = '[data-fine-art-specialists="1"]';
   let preserved = null;
   let restoreQueued = false;
