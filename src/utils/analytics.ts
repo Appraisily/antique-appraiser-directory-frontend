@@ -7,9 +7,14 @@ import { getSyntheticContext, isSyntheticTelemetrySession } from './syntheticTra
 const isBrowser = typeof window !== 'undefined';
 const CONTROL_PLANE_ENDPOINT = 'https://appraisily.com/api/public/analytics/collect';
 const ANONYMOUS_ID_KEY = 'appraisily_analytics_anonymous_id';
+const SESSION_ID_KEY = 'appraisily_analytics_session_id';
+const SESSION_MAX_AGE_SECONDS = 60 * 30;
+const ANON_MAX_AGE_SECONDS = 60 * 60 * 24 * 395;
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
 const APP_ID = 'antique_appraiser_directory_frontend';
 const SURFACE_ID = 'antique_appraiser_directory';
+const OUTBOUND_BEACON_EVENT_RE = /(?:_cta(?:_click)?|_bridge_click|outbound|handoff)$/i;
+
 type DataLayerEvent = Record<string, any>;
 type RuntimeEnv = Partial<Record<string, unknown>> & {
   ANALYTICS_CONTROL_PLANE_URL?: string;
@@ -21,8 +26,14 @@ declare global {
   interface Window {
     __ENV__?: RuntimeEnv;
     dataLayer?: DataLayerEvent[];
+    clarity?: ((...args: any[]) => void) & { q?: unknown[] };
+    __appraisilyDirectoryOutboundHandoffInstalled?: boolean;
+    __appraisilyDirectoryClarityIdentifiedKey?: string;
   }
 }
+
+let inMemoryAnonymousId: string | undefined;
+let inMemorySessionId: string | undefined;
 
 function firstNonEmpty(source: RuntimeEnv | undefined, keys: string[]): string | undefined {
   if (!source) return undefined;
@@ -40,6 +51,33 @@ function sanitizeString(value: unknown, maxLength: number): string | undefined {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
   return trimmed.slice(0, maxLength);
+}
+
+function isOpaqueIdentifier(value: string | undefined, minLen = 12, maxLen = 80): value is string {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (trimmed.length < minLen || trimmed.length > maxLen || trimmed.includes('@')) return false;
+  return /^[A-Za-z0-9._:-]+$/.test(trimmed);
+}
+
+function isAdoptableJourneyId(value: string | undefined): value is string {
+  if (!isOpaqueIdentifier(value, 16, 80)) return false;
+  return /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|anon_[A-Za-z0-9._-]{8,64})$/i.test(
+    value.trim()
+  );
+}
+
+function isLikelySearchBot(): boolean {
+  if (!isBrowser) return false;
+  try {
+    const ua = String(window.navigator?.userAgent || '');
+    if (window.navigator?.webdriver) return true;
+    return /HeadlessChrome|PhantomJS|Playwright|Puppeteer|bot|crawler|spider|slurp|googlebot|adsbot-google|mediapartners-google|google-inspectiontool|storebot-google|bingbot|bingpreview|applebot|duckduckbot|yandexbot|baiduspider|facebookexternalhit|twitterbot|linkedinbot/i.test(
+      ua
+    );
+  } catch {
+    return false;
+  }
 }
 
 function readRuntimeEnv(): RuntimeEnv | undefined {
@@ -64,20 +102,37 @@ function readCookie(name: string): string | undefined {
   return undefined;
 }
 
-function writeCookie(name: string, value: string) {
+function writeCookie(name: string, value: string, maxAge = ANON_MAX_AGE_SECONDS) {
   if (!isBrowser) return;
   try {
-    const maxAge = 60 * 60 * 24 * 395;
     document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; Max-Age=${maxAge}; Path=/; Domain=.appraisily.com; SameSite=Lax; Secure`;
   } catch {
     // ignore
   }
 }
 
-function getAnonymousId(): string | undefined {
+export function getAnonymousId(): string | undefined {
   if (!isBrowser) return undefined;
+  try {
+    const queryJourney = new URLSearchParams(window.location.search || '').get('journey_id') || undefined;
+    if (isAdoptableJourneyId(queryJourney)) {
+      const adopted = queryJourney.trim();
+      inMemoryAnonymousId = adopted;
+      try {
+        window.localStorage.setItem(ANONYMOUS_ID_KEY, adopted);
+      } catch {
+        // ignore
+      }
+      writeCookie(ANONYMOUS_ID_KEY, adopted, ANON_MAX_AGE_SECONDS);
+      return adopted;
+    }
+  } catch {
+    // ignore
+  }
+
   const cookieValue = readCookie(ANONYMOUS_ID_KEY);
-  if (cookieValue) {
+  if (cookieValue && isOpaqueIdentifier(cookieValue)) {
+    inMemoryAnonymousId = cookieValue;
     try {
       window.localStorage.setItem(ANONYMOUS_ID_KEY, cookieValue);
     } catch {
@@ -88,27 +143,163 @@ function getAnonymousId(): string | undefined {
 
   try {
     const existing = window.localStorage.getItem(ANONYMOUS_ID_KEY);
-    if (existing && existing.trim()) {
+    if (existing && isOpaqueIdentifier(existing)) {
       const normalized = existing.trim();
-      writeCookie(ANONYMOUS_ID_KEY, normalized);
+      inMemoryAnonymousId = normalized;
+      writeCookie(ANONYMOUS_ID_KEY, normalized, ANON_MAX_AGE_SECONDS);
       return normalized;
     }
   } catch {
     // ignore
   }
 
+  if (inMemoryAnonymousId) return inMemoryAnonymousId;
+
   const generated =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `anon_${Date.now()}_${Math.random().toString(16).slice(2)}`;
 
+  inMemoryAnonymousId = generated;
   try {
     window.localStorage.setItem(ANONYMOUS_ID_KEY, generated);
   } catch {
     // ignore
   }
-  writeCookie(ANONYMOUS_ID_KEY, generated);
+  writeCookie(ANONYMOUS_ID_KEY, generated, ANON_MAX_AGE_SECONDS);
   return generated;
+}
+
+export function getSessionId(): string | undefined {
+  if (!isBrowser) return undefined;
+  const cookieSession = readCookie(SESSION_ID_KEY);
+  if (cookieSession && isOpaqueIdentifier(cookieSession, 8, 80)) {
+    inMemorySessionId = cookieSession;
+    try {
+      window.sessionStorage.setItem(SESSION_ID_KEY, cookieSession);
+    } catch {
+      // ignore
+    }
+    writeCookie(SESSION_ID_KEY, cookieSession, SESSION_MAX_AGE_SECONDS);
+    return cookieSession;
+  }
+
+  try {
+    const stored = window.sessionStorage.getItem(SESSION_ID_KEY);
+    if (stored && isOpaqueIdentifier(stored, 8, 80)) {
+      const normalized = stored.trim();
+      inMemorySessionId = normalized;
+      writeCookie(SESSION_ID_KEY, normalized, SESSION_MAX_AGE_SECONDS);
+      return normalized;
+    }
+  } catch {
+    // ignore
+  }
+
+  if (inMemorySessionId) {
+    writeCookie(SESSION_ID_KEY, inMemorySessionId, SESSION_MAX_AGE_SECONDS);
+    return inMemorySessionId;
+  }
+
+  const generated =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `sess_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+
+  inMemorySessionId = generated;
+  try {
+    window.sessionStorage.setItem(SESSION_ID_KEY, generated);
+  } catch {
+    // ignore
+  }
+  writeCookie(SESSION_ID_KEY, generated, SESSION_MAX_AGE_SECONDS);
+  return generated;
+}
+
+export function getGaClientId(): string | undefined {
+  const raw = readCookie('_ga');
+  if (!raw) return undefined;
+  const parts = String(raw).split('.');
+  if (parts.length < 4) return undefined;
+  const clientId = `${parts[2]}.${parts[3]}`.trim();
+  return clientId && !clientId.includes('@') ? clientId.slice(0, 80) : undefined;
+}
+
+export function syncOpaqueClarityIdentity(pageKey?: string) {
+  if (!isBrowser || isSyntheticTelemetrySession() || isLikelySearchBot()) return;
+  if (typeof window.clarity !== 'function') return;
+  try {
+    const anonymousId = getAnonymousId();
+    if (!isAdoptableJourneyId(anonymousId)) return;
+    const sessionId = getSessionId();
+    const safeSession = isOpaqueIdentifier(sessionId, 8, 80) ? sessionId : undefined;
+    const safePageKey = pageKey && isOpaqueIdentifier(pageKey, 2, 80) ? pageKey : undefined;
+    const dedupKey = `${anonymousId}|${safeSession || ''}|${safePageKey || ''}`;
+    if (window.__appraisilyDirectoryClarityIdentifiedKey === dedupKey) return;
+    window.__appraisilyDirectoryClarityIdentifiedKey = dedupKey;
+    window.clarity('identify', anonymousId, safeSession, safePageKey);
+    window.clarity('set', 'surface', SURFACE_ID);
+  } catch {
+    // ignore
+  }
+}
+
+export function decorateAppraisilyOutboundHref(rawHref: string): string {
+  if (!isBrowser || !rawHref) return rawHref;
+  if (!getSyntheticContext().marker && isLikelySearchBot()) return rawHref;
+  try {
+    const target = new URL(rawHref, window.location.origin);
+    if (target.protocol !== 'https:') return rawHref;
+    const host = target.hostname.toLowerCase();
+    if (host !== 'appraisily.com' && host !== 'www.appraisily.com' && host !== 'articles.appraisily.com') {
+      return rawHref;
+    }
+    const anonymousId = getAnonymousId();
+    if (isAdoptableJourneyId(anonymousId) && !target.searchParams.get('journey_id')) {
+      target.searchParams.set('journey_id', anonymousId);
+    }
+    return target.toString();
+  } catch {
+    return rawHref;
+  }
+}
+
+function installOutboundJourneyHandoff() {
+  if (!isBrowser || window.__appraisilyDirectoryOutboundHandoffInstalled) return;
+  window.__appraisilyDirectoryOutboundHandoffInstalled = true;
+  if (!getSyntheticContext().marker && isLikelySearchBot()) return;
+
+  const stampAnchors = () => {
+    try {
+      document.querySelectorAll('a[href]').forEach((node) => {
+        const href = node.getAttribute('href');
+        if (!href) return;
+        const decorated = decorateAppraisilyOutboundHref(href);
+        if (decorated !== href) node.setAttribute('href', decorated);
+      });
+    } catch {
+      // ignore
+    }
+  };
+
+  stampAnchors();
+  document.addEventListener(
+    'click',
+    (event) => {
+      try {
+        const target = event.target as Element | null;
+        const anchor = target?.closest ? target.closest('a[href]') : null;
+        if (!anchor) return;
+        const href = anchor.getAttribute('href');
+        if (!href) return;
+        const decorated = decorateAppraisilyOutboundHref(href);
+        if (decorated !== href) anchor.setAttribute('href', decorated);
+      } catch {
+        // ignore
+      }
+    },
+    true
+  );
 }
 
 function getControlPlaneEndpoint(): string {
@@ -160,15 +351,31 @@ function getTrafficContext(): Record<string, string> {
   return traffic;
 }
 
-function sendControlPlaneEvent(event: string, params: Record<string, any> = {}) {
+function shouldPreferSendBeacon(event: string, params: Record<string, any>, explicitBeacon?: boolean): boolean {
+  if (explicitBeacon) return true;
+  if (OUTBOUND_BEACON_EVENT_RE.test(event)) return true;
+  if (typeof params.destination === 'string' && params.destination.trim()) return true;
+  return false;
+}
+
+function sendControlPlaneEvent(
+  event: string,
+  params: Record<string, any> = {},
+  options: { preferBeacon?: boolean } = {}
+) {
   if (!isBrowser || !event.trim()) {
     return;
   }
 
+  installOutboundJourneyHandoff();
   const pageContext = derivePageContext(window.location.pathname || '/');
   const anonymousId = getAnonymousId();
+  const sessionId = getSessionId();
+  const gaClientId = getGaClientId();
   const posthogDistinctId = getPosthogDistinctId();
   const synthetic = getSyntheticContext();
+  syncOpaqueClarityIdentity(pageContext.pageCategory);
+
   const payload = {
     event,
     occurred_at: new Date().toISOString(),
@@ -181,6 +388,8 @@ function sendControlPlaneEvent(event: string, params: Record<string, any> = {}) 
     },
     identity: {
       anonymous_id: anonymousId,
+      ...(sessionId ? { session_id: sessionId } : {}),
+      ...(gaClientId ? { ga_client_id: gaClientId } : {}),
       posthog_distinct_id: posthogDistinctId,
     },
     traffic: {
@@ -198,8 +407,22 @@ function sendControlPlaneEvent(event: string, params: Record<string, any> = {}) 
     },
   };
 
+  const endpoint = getControlPlaneEndpoint();
+  const serialized = JSON.stringify(payload);
+
+  if (shouldPreferSendBeacon(event, params, options.preferBeacon) && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    try {
+      const body = typeof Blob === 'function' ? new Blob([serialized], { type: 'application/json' }) : serialized;
+      if (navigator.sendBeacon(endpoint, body)) {
+        return;
+      }
+    } catch {
+      // fall back to keepalive fetch
+    }
+  }
+
   try {
-    void fetch(getControlPlaneEndpoint(), {
+    void fetch(endpoint, {
       method: 'POST',
       mode: 'cors',
       credentials: 'omit',
@@ -207,15 +430,19 @@ function sendControlPlaneEvent(event: string, params: Record<string, any> = {}) 
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(payload),
+      body: serialized,
     }).catch(() => {});
   } catch {
     // ignore
   }
 }
 
-export function trackFirstPartyEvent(event: string, params: Record<string, any> = {}) {
-  sendControlPlaneEvent(event, params);
+export function trackFirstPartyEvent(
+  event: string,
+  params: Record<string, any> = {},
+  options: { preferBeacon?: boolean } = {}
+) {
+  sendControlPlaneEvent(event, params, options);
 }
 
 export function recordSurfaceArrival(params: Record<string, any> = {}) {
@@ -253,7 +480,11 @@ export function pushToDataLayer(payload: DataLayerEvent) {
  * Record a named directory event first-party. Vendor copies are controlled by
  * the server routing contract, never by direct browser SDK calls.
  */
-export function trackEvent(event: string, params: Record<string, any> = {}) {
+export function trackEvent(
+  event: string,
+  params: Record<string, any> = {},
+  options: { preferBeacon?: boolean } = {}
+) {
   const clickIds = getClickIdsFromRuntime();
   const enrichedParams = {
     ...params,
@@ -261,7 +492,7 @@ export function trackEvent(event: string, params: Record<string, any> = {}) {
     ...(Object.keys(clickIds).length ? { click_ids: clickIds } : {}),
   };
 
-  trackFirstPartyEvent(event, enrichedParams);
+  trackFirstPartyEvent(event, enrichedParams, options);
 }
 
 export function derivePageContext(pathname: string) {
@@ -272,7 +503,7 @@ export function derivePageContext(pathname: string) {
       pageType: 'home',
       pageCategory: 'directory_home' as const,
       citySlug: undefined,
-      appraiserSlug: undefined
+      appraiserSlug: undefined,
     };
   }
 
@@ -281,7 +512,7 @@ export function derivePageContext(pathname: string) {
       pageType: 'location',
       pageCategory: 'directory_city' as const,
       citySlug: secondSegment,
-      appraiserSlug: undefined
+      appraiserSlug: undefined,
     };
   }
 
@@ -290,7 +521,7 @@ export function derivePageContext(pathname: string) {
       pageType: 'appraiser',
       pageCategory: 'directory_profile' as const,
       citySlug: undefined,
-      appraiserSlug: secondSegment
+      appraiserSlug: secondSegment,
     };
   }
 
@@ -298,6 +529,6 @@ export function derivePageContext(pathname: string) {
     pageType: 'content',
     pageCategory: 'marketing' as const,
     citySlug: undefined,
-    appraiserSlug: undefined
+    appraiserSlug: undefined,
   };
 }

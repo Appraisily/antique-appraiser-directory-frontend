@@ -7,6 +7,7 @@
   var CONTROL_PLANE = 'https://appraisily.com/api/public/analytics/collect';
   var GTM_ID = 'GTM-PSLHDGM';
   var ANONYMOUS_ID_KEY = 'appraisily_analytics_anonymous_id';
+  var SESSION_ID_KEY = 'appraisily_analytics_session_id';
   var QA_MARKER_KEY = 'appraisily_qa_marker';
   var QA_FAMILIES = {
     qa: 'qa',
@@ -22,6 +23,7 @@
   var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
   var CLICK_ID_KEYS = ['gclid', 'gbraid', 'wbraid', 'msclkid'];
   var originalFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
+  var originalSendBeacon = window.navigator && typeof window.navigator.sendBeacon === 'function' ? window.navigator.sendBeacon.bind(window.navigator) : null;
   var originalInsertBefore = window.Node && window.Node.prototype.insertBefore;
   var originalAppendChild = window.Node && window.Node.prototype.appendChild;
   var recentFirstPartyEvents = Object.create(null);
@@ -84,11 +86,34 @@
     }
   }
 
+  function isOpaqueId(value) {
+    if (typeof value !== 'string') return false;
+    var trimmed = value.trim();
+    if (trimmed.length < 8 || trimmed.length > 80 || trimmed.indexOf('@') >= 0) return false;
+    return /^[A-Za-z0-9._:-]+$/.test(trimmed);
+  }
+
+  function isAdoptableJourney(value) {
+    if (!isOpaqueId(value) || value.trim().length < 16) return false;
+    return /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|anon_[A-Za-z0-9._-]{8,64})$/i.test(value.trim());
+  }
+
   function getJourneyId() {
-    var shared = readCookie(ANONYMOUS_ID_KEY);
+    var shared;
+    try {
+      var fromQuery = new URLSearchParams(window.location.search || '').get('journey_id');
+      if (isAdoptableJourney(fromQuery)) shared = fromQuery.trim();
+    } catch (_error) {
+      // Ignore malformed query strings.
+    }
+    if (!shared) {
+      var cookieVal = readCookie(ANONYMOUS_ID_KEY);
+      if (isOpaqueId(cookieVal)) shared = cookieVal;
+    }
     if (!shared) {
       try {
-        shared = bounded(window.localStorage.getItem(ANONYMOUS_ID_KEY), 128);
+        var localVal = bounded(window.localStorage.getItem(ANONYMOUS_ID_KEY), 128);
+        if (isOpaqueId(localVal)) shared = localVal;
       } catch (_error) {
         // Ignore blocked storage.
       }
@@ -100,6 +125,44 @@
     }
     writeSharedId(shared);
     return shared;
+  }
+
+  var cachedSessionId;
+  function writeSharedSessionId(value) {
+    try {
+      window.sessionStorage.setItem(SESSION_ID_KEY, value);
+    } catch (_error) {}
+    try {
+      document.cookie = encodeURIComponent(SESSION_ID_KEY) + '=' + encodeURIComponent(value) +
+        '; Max-Age=1800; Path=/; Domain=.appraisily.com; SameSite=Lax; Secure';
+    } catch (_error) {}
+  }
+
+  function getSessionId() {
+    var s = readCookie(SESSION_ID_KEY);
+    if (!isOpaqueId(s)) {
+      try {
+        s = bounded(window.sessionStorage.getItem(SESSION_ID_KEY), 80);
+      } catch (_error) {}
+    }
+    if (!isOpaqueId(s)) s = cachedSessionId;
+    if (!isOpaqueId(s)) {
+      s = window.crypto && typeof window.crypto.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : 'sess_' + Date.now() + '_' + Math.random().toString(16).slice(2);
+    }
+    cachedSessionId = s;
+    writeSharedSessionId(s);
+    return s;
+  }
+
+  function getGaClientId() {
+    var raw = readCookie('_ga');
+    if (!raw) return undefined;
+    var parts = String(raw).split('.');
+    if (parts.length < 4) return undefined;
+    var cid = (parts[2] + '.' + parts[3]).trim();
+    return cid && cid.indexOf('@') < 0 ? bounded(cid, 80) : undefined;
   }
 
   function getSyntheticContext() {
@@ -151,6 +214,27 @@
   var crawlerTraffic = !synthetic.marker && isLikelyBot();
   var vendorExcluded = Boolean(synthetic.marker) || crawlerTraffic;
   var journeyId = crawlerTraffic ? '' : getJourneyId();
+  var sessionId = crawlerTraffic ? '' : getSessionId();
+  var clarityIdentified = false;
+
+  function ensureClarityQueue() {
+    if (typeof window.clarity === 'function') return;
+    var clarity = function () { clarity.q.push(arguments); };
+    clarity.q = [];
+    window.clarity = clarity;
+  }
+
+  function tagClarityOpaque(pageCategory) {
+    if (vendorExcluded || clarityIdentified || !isAdoptableJourney(journeyId)) return;
+    if (typeof window.clarity !== 'function') return;
+    try {
+      clarityIdentified = true;
+      var safeSess = isOpaqueId(sessionId) ? sessionId : undefined;
+      var safePage = isOpaqueId(pageCategory) ? pageCategory : undefined;
+      window.clarity('identify', journeyId, safeSess, safePage);
+      window.clarity('set', 'surface', surfaceContract().surface);
+    } catch (_error) {}
+  }
 
   function acquisitionContext() {
     var result = {};
@@ -195,8 +279,8 @@
     return true;
   }
 
-  function sendFirstParty(event, params, markRecent) {
-    if (crawlerTraffic || !originalFetch || !event) return;
+  function sendFirstParty(event, params, markRecent, preferBeacon) {
+    if (crawlerTraffic || (!originalFetch && !originalSendBeacon) || !event) return;
     var path = canonicalPath(params && params.page_path || window.location.pathname);
     if (markRecent) {
       var specific = bounded(params && params.cta_kind, 128)
@@ -228,7 +312,11 @@
         page_path: path,
         page_key: context.page_category
       },
-      identity: { anonymous_id: journeyId },
+      identity: Object.assign(
+        { anonymous_id: journeyId },
+        sessionId ? { session_id: sessionId } : {},
+        getGaClientId() ? { ga_client_id: getGaClientId() } : {}
+      ),
       traffic: acquisitionContext(),
       payload: Object.assign({
         page_location: window.location.origin + path,
@@ -239,6 +327,19 @@
       }, context.city_slug ? { city_slug: context.city_slug } : {},
       context.appraiser_slug ? { appraiser_slug: context.appraiser_slug } : {}, cleanParams)
     };
+    tagClarityOpaque(context.page_category);
+    var serialized = JSON.stringify(envelope);
+    if (preferBeacon && originalSendBeacon) {
+      try {
+        var beaconBody = typeof window.Blob === 'function'
+          ? new window.Blob([serialized], { type: 'application/json' })
+          : serialized;
+        if (originalSendBeacon(CONTROL_PLANE, beaconBody)) return;
+      } catch (_error) {
+        // Fall back to keepalive fetch.
+      }
+    }
+    if (!originalFetch) return;
     try {
       originalFetch(CONTROL_PLANE, {
         method: 'POST',
@@ -246,7 +347,7 @@
         credentials: 'omit',
         keepalive: true,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(envelope)
+        body: serialized
       }).catch(function ignoreCollectionFailure() {});
     } catch (_error) {
       // Telemetry must never interrupt navigation.
@@ -313,7 +414,7 @@
     try {
       var target = new URL(readDomAttr(link, 'href'), window.location.origin);
       if (target.protocol !== 'https:' ||
-          ['appraisily.com', 'articles.appraisily.com'].indexOf(target.hostname) < 0) return;
+          ['appraisily.com', 'www.appraisily.com', 'articles.appraisily.com'].indexOf(target.hostname.toLowerCase()) < 0) return;
       ensureNoFollow(link, target);
       if (crawlerTraffic) return;
       var kind = surfaceContract().app === 'art_appraiser_directory_frontend' ? 'art_directory' : 'antique_directory';
@@ -352,13 +453,24 @@
     }).observe(document.documentElement || document, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
   }
 
+  function closestAnchor(node) {
+    var current = node;
+    while (current && current !== document) {
+      if (String(current.tagName || '').toUpperCase() === 'A' && readDomAttr(current, 'href')) return current;
+      current = current.parentNode || current.parentElement;
+    }
+    return null;
+  }
+
   function onDirectoryCtaClick(event) {
     try {
       if (!event || (typeof event.button === 'number' && event.button !== 0)) return;
+      var anyAnchor = closestAnchor(event.target);
+      if (anyAnchor) stampHandoff(anyAnchor);
       var link = closestDirectoryCta(event.target);
       if (!link) return;
       stampHandoff(link);
-      sendFirstParty('directory_cta', directoryCtaClickParams(link), true);
+      sendFirstParty('directory_cta', directoryCtaClickParams(link), true, true);
     } catch (_error) {
       // Click telemetry must never interrupt navigation.
     }
@@ -420,8 +532,7 @@
     };
   }
 
-  if (window.navigator && typeof window.navigator.sendBeacon === 'function') {
-    var originalSendBeacon = window.navigator.sendBeacon.bind(window.navigator);
+  if (originalSendBeacon) {
     window.navigator.sendBeacon = function governedSendBeacon(url, data) {
       if (shouldBlockVendor(url)) return true;
       return originalSendBeacon(url, data);
@@ -495,6 +606,8 @@
   });
 
   if (!vendorExcluded && originalInsertBefore) {
+    ensureClarityQueue();
+    tagClarityOpaque(pageContext(canonicalPath(window.location.pathname)).page_category);
     var firstScript = document.getElementsByTagName('script')[0];
     var gtmScript = document.createElement('script');
     gtmScript.async = true;
