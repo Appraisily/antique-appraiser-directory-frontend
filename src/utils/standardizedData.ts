@@ -304,8 +304,10 @@ async function getPublishedLocationFeed(citySlug: string): Promise<PublicLocatio
     const response = await fetch('/locations.json', { headers: { Accept: 'application/json' } });
     if (response.ok) {
       const feed = await response.json() as { locations?: PublicLocationFeed['location'][] };
-      const location = feed.locations?.find(item => item?.slug === normalizedSlug);
-      if (location) return { location };
+      if (Array.isArray(feed?.locations)) {
+        const location = feed.locations.find(item => item?.slug === normalizedSlug);
+        return location ? { location } : null;
+      }
     }
   } catch {
     // Fall through to the route-local feed.

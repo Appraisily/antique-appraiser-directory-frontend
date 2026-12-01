@@ -115,3 +115,39 @@ test('telemetry bootstrap still stamps journey_id and fires first-party arrival 
   assert.equal(qaIns.searchParams.get('journey_id'), '11111111-2222-4333-8444-555555555555');
   assert.equal(qaIns.searchParams.get('appraisily_synthetic'), 'synthetic_browser');
 });
+
+test('location feed lookup stops at /locations.json when locations array is present and static pages avoid null URL attributes', async () => {
+  const sdSrc = fs.readFileSync(path.join(ROOT, 'src/utils/standardizedData.ts'), 'utf8');
+  assert.match(sdSrc, /Array\.isArray\(feed\?\.locations\)[\s\S]*?return location \? \{ location \} : null;/);
+
+  const bundle = fs.readFileSync(path.join(PUBLIC_DIR, 'assets/index-Lwn3tpy2.js'), 'utf8');
+  const m = bundle.match(/async function PS\(t\)\{.*?\}(?=async function|\n|$)/);
+  assert.ok(m, 'expected compiled getPublishedLocationFeed PS(t) in index-Lwn3tpy2.js');
+
+  const fetched = [];
+  const fn = new Function(
+    'window',
+    'fetch',
+    '$0',
+    `${m[0]}; return PS;`,
+  )(
+    {},
+    async (url) => {
+      fetched.push(String(url));
+      return {
+        ok: true,
+        async json() {
+          return { locations: [{ slug: 'seattle', name: 'Seattle' }] };
+        },
+      };
+    },
+    (slug) => String(slug || '').trim().toLowerCase(),
+  );
+
+  const missingCity = await fn('boise');
+  assert.equal(missingCity, null);
+  assert.deepEqual(fetched, ['/locations.json'], 'empty city must not trigger a 404 fetch to /location/boise/index.json');
+
+  const prestigeHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'appraiser/prestige-estate-services/index.html'), 'utf8');
+  assert.doesNotMatch(prestigeHtml, /\b(?:href|src)=["']null["']/i);
+});
