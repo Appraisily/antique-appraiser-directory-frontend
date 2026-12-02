@@ -1,6 +1,6 @@
 # Antique Appraiser Directory
 
-Public directory of antique, art, estate, and personal-property appraiser profile and location pages.
+Public directory of antique, art, estate, and personal-property appraiser profile and location pages, published by Appraisily (https://appraisily.com/).
 
 ## Public Machine-Readable Feeds
 - Directory summary: https://antique-appraiser-directory.appraisily.com/directory.json
@@ -10,6 +10,13 @@ Public directory of antique, art, estate, and personal-property appraiser profil
 
 ## Per-Location Feeds
 Each location page also has a compact JSON feed at /location/<slug>/index.json.
+
+## Publisher & Related Online Resources
+Listed local appraisers and firms are independent third-party providers and are not affiliated with Appraisily. For online valuation services or machine-readable documentation on the main site:
+- Appraisily main site: https://appraisily.com/
+- Appraisily LLM guide: https://appraisily.com/llms.txt
+- Free photo screener: https://appraisily.com/screener
+- Online written appraisals: https://appraisily.com/start
 
 ## Data Boundary
 These feeds are generated from canonical public_site HTML and embedded Schema.org JSON-LD only.
