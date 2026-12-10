@@ -108,31 +108,37 @@ export function buildCityMetadata(facts, current = {}) {
   return { title, description };
 }
 
+// Bing CTR rescue (2026-12-10, owner OK): the hubs ranked well on Bing with few
+// clicks (art: 82 impressions at 4.3, 0 clicks; antique: 406 at 2.96%). The
+// titles now name both paths the page really offers: the reviewed local list
+// and a signed report online (appraisily.com/start). The descriptions name the
+// uses the online report covers (insurance, estate, donation); no prices, no
+// certification claim about the listed providers.
 export function buildHubMetadata(kind, { reviewedSpecialists, cityPages }) {
   if (kind === 'art') {
     const k = isCount(reviewedSpecialists) ? reviewedSpecialists : 0;
     const title = k >= 2
       ? firstThatFits([
-        `Art Appraisers Near Me: ${k} Reviewed Fine-Art Specialists`,
+        `Art Appraisers Near Me: ${k} Reviewed Pros + Online Reports`,
         `Art Appraisers Near Me: ${k} Reviewed Specialists`,
       ], TITLE_MAX)
-      : 'Art Appraisers Near Me | Local Options & Free Photo Check';
+      : 'Art Appraisers Near Me: Local or Signed Online Reports';
     const description = k >= 2
       ? firstThatFits([
-        `${k} fine-art appraisers reviewed against their official websites, listed by city. Compare them, or start with a free photo check before you book.`,
-        `${k} fine-art appraisers reviewed against their official websites. Compare them, or start with a free photo check.`,
+        `Compare ${k} fine-art appraisers reviewed against their official websites, by city, or get a signed art appraisal online for insurance, estate or donation.`,
+        `Compare ${k} fine-art appraisers reviewed against their official websites, or get a signed art appraisal online.`,
       ], DESCRIPTION_MAX)
-      : 'How to find an art appraiser near you, what to check before you book, and a free photo check online.';
+      : 'How to find an art appraiser near you, what to check before you book, or a signed art appraisal online for insurance, estate or donation.';
     return { title, description };
   }
   const c = isCount(cityPages) ? cityPages : 0;
   return {
-    title: 'Antique Appraisers Near Me: Local Options & Free Photo Check',
+    title: 'Antique Appraisers Near Me: Local or Signed Online Reports',
     description: c > 0
       ? firstThatFits([
-        `Browse ${plural(c, 'city page')} for local antique appraisers, see what to compare before you book, or start with a free photo check online.`,
-        `Browse ${plural(c, 'city page')} for local antique appraisers, or start with a free photo check online.`,
+        `${plural(c, 'city page')} of local antique appraisers, what to compare before you book, or a signed online report for insurance, estates or IRS donations.`,
+        `${plural(c, 'city page')} of local antique appraisers, or a signed online report for insurance, estates or IRS donations.`,
       ], DESCRIPTION_MAX)
-      : 'How to find a local antique appraiser, what to compare before you book, and a free photo check online.',
+      : 'How to find a local antique appraiser, what to compare before you book, or a signed online report for insurance, estates or IRS donations.',
   };
 }
