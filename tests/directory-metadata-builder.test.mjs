@@ -117,8 +117,9 @@ test('only template, truncated or overlong descriptions are replaced; the result
 
 test('hub metadata uses the counts shown on the hub and falls back without them', () => {
   const art = buildHubMetadata('art', { reviewedSpecialists: 14, cityPages: 12 });
-  assert.equal(art.title, 'Art Appraisers Near Me: 14 Reviewed Fine-Art Specialists');
-  assert.match(art.description, /^14 fine-art appraisers reviewed against their official websites/);
+  assert.equal(art.title, 'Art Appraisers Near Me: 14 Reviewed Pros + Online Reports');
+  assert.match(art.description, /^Compare 14 fine-art appraisers reviewed against their official websites/);
+  assert.match(art.description, /signed art appraisal online for insurance, estate or donation\.$/);
 
   for (const count of [0, 1, null, undefined]) {
     const fallback = buildHubMetadata('art', { reviewedSpecialists: count, cityPages: 0 });
@@ -127,8 +128,8 @@ test('hub metadata uses the counts shown on the hub and falls back without them'
   }
 
   const antique = buildHubMetadata('antique', { reviewedSpecialists: 0, cityPages: 12 });
-  assert.equal(antique.title, 'Antique Appraisers Near Me: Local Options & Free Photo Check');
-  assert.match(antique.description, /^Browse 12 city pages /);
+  assert.equal(antique.title, 'Antique Appraisers Near Me: Local or Signed Online Reports');
+  assert.match(antique.description, /^12 city pages of local antique appraisers, /);
   assert.doesNotMatch(buildHubMetadata('antique', { cityPages: 0 }).description, /\d/);
 
   for (const meta of [art, antique]) {

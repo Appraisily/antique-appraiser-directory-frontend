@@ -76,9 +76,14 @@ test('hubs state the counts they show', () => {
   const reviewed = [...shown.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent.trim() === 'Reviewed fine-art specialists');
   const count = reviewed.querySelectorAll('.city-card').length;
   assert.ok(count >= 2);
-  assert.equal(shown.title, `Art Appraisers Near Me: ${count} Reviewed Fine-Art Specialists`);
+  assert.equal(shown.title, `Art Appraisers Near Me: ${count} Reviewed Pros + Online Reports`);
   assert.equal(art.next.title, shown.title);
-  assert.match(doc('antique-appraisers-near-me/index.html').title, /^Antique Appraisers Near Me: Local Options & Free Photo Check$/);
+  assert.match(shown.querySelector('meta[name="description"]').content, new RegExp(`^Compare ${count} fine-art appraisers `));
+  const antique = doc('antique-appraisers-near-me/index.html');
+  assert.equal(antique.title, 'Antique Appraisers Near Me: Local or Signed Online Reports');
+  // Bing CTR rescue 2026-12-10: the city-page count in the description is the number of city cards shown.
+  const cityCards = [...antique.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent.trim() === 'City pages').querySelectorAll('.city-card').length;
+  assert.match(antique.querySelector('meta[name="description"]').content, new RegExp(`^${cityCards} city pages? of local antique appraisers, `));
 });
 
 test('exclusions are data with a source and an end, and those pages are left alone', () => {
