@@ -35,6 +35,7 @@ const choices = [
     copy: 'Choose this when an online report is enough. After checkout, one clear photo of the front is all we need to start; a back, signature or label close-up, the size and anything you know are optional, but helpful.',
     cta: 'Start a paid online appraisal',
     iconSrc: '/assets/decision-router-report.png',
+    iconAlt: 'Signed online appraisal report preview',
   },
   {
     kind: 'local_specialist',
@@ -42,6 +43,7 @@ const choices = [
     copy: 'Choose a local specialist when the assignment requires an in-person inspection or local expertise. Confirm credentials, scope, fees, and availability directly.',
     cta: 'Find a local specialist',
     iconSrc: '/assets/decision-router-local.png',
+    iconAlt: 'Local appraiser directory preview',
   },
   {
     kind: 'screener',
@@ -49,6 +51,7 @@ const choices = [
     copy: 'Use a first look for category, evidence, and the next step. This is not a signed appraisal.',
     cta: 'Try a first look',
     iconSrc: '/assets/decision-router-screener.png',
+    iconAlt: 'Free photo check preview',
   },
 ] as const;
 
@@ -177,10 +180,11 @@ export function DecisionRouter({
               <div className="flex items-start gap-4">
                 <img
                   src={choice.iconSrc}
-                  alt=""
+                  alt={choice.iconAlt}
+                  width={56}
+                  height={56}
                   className="h-14 w-14 shrink-0 rounded-lg object-cover"
                   loading="lazy"
-                  aria-hidden="true"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
