@@ -59,7 +59,9 @@ test('injector places a job-language chooser above listings and stays idempotent
     assert.match(wichita, /Start a paid online appraisal/);
     assert.match(wichita, /Next step in Wichita/);
     assert.match(wichita, /inherited-objects/);
-    assert.match(wichita, /\/insurance\?/);
+    assert.match(wichita, /href="https:\/\/appraisily\.com\/insurance" rel="nofollow"/);
+    assert.match(wichita, /href="https:\/\/appraisily\.com\/start\?service=regular" rel="nofollow"/);
+    assert.doesNotMatch(wichita, /utm_/);
     assert.match(wichita, /qualified-appraisals/);
     assert.match(wichita, /sample-reports\/professional/);
     assert.doesNotMatch(wichita, /Featured/);

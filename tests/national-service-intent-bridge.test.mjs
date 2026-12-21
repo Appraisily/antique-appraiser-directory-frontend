@@ -53,6 +53,23 @@ test('checker rejects a missing bridge', () => {
   }
 });
 
+test('checker accepts the published cohort and rejects a direct link outside the injected blocks', () => {
+  const candidateRoot = copyCohort();
+  try {
+    const published = runChecker(candidateRoot);
+    assert.equal(published.status, 0, published.stderr);
+
+    const target = path.join(candidateRoot, 'location/seattle/index.html');
+    const html = fs.readFileSync(target, 'utf8');
+    fs.writeFileSync(target, html.replace('</body>', '<a href="https://appraisily.com/qualified-appraisals">Extra</a></body>'));
+    const result = runChecker(candidateRoot);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /location\/seattle\/index\.html: expected 0 direct taxDeduction link\(s\), found 1/);
+  } finally {
+    fs.rmSync(candidateRoot, { recursive: true, force: true });
+  }
+});
+
 test('checker rejects a wrong destination', () => {
   const candidateRoot = copyCohort();
   try {

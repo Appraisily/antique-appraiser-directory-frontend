@@ -88,7 +88,7 @@ function strip(html) {
 }
 
 // The page's own campaign slug: the most common utm_campaign on its existing
-// appraisily.com links (city/profile slugs, "antique-directory" on home).
+// appraisily.com links (city/profile slugs).
 export function pageCampaign(html) {
   const counts = new Map();
   for (const match of html.matchAll(/href="https:\/\/appraisily\.com\/[^"]*?[?&](?:amp;)?utm_campaign=([^"&]+)/g)) {
@@ -97,10 +97,13 @@ export function pageCampaign(html) {
   return [...counts].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0]?.[0] || '';
 }
 
-export function injectHeader(html) {
+// The bridges on home no longer carry utm_campaign, so its slug is set here.
+const ROUTE_CAMPAIGN = new Map([['/', 'antique-directory']]);
+
+export function injectHeader(html, route = '') {
   const base = strip(html);
   if (!base.includes(ROOT) || base.split('<head>').length !== 2) return null;
-  const campaign = decodeURIComponent(pageCampaign(base));
+  const campaign = ROUTE_CAMPAIGN.get(route) || decodeURIComponent(pageCampaign(base));
   // Right after the charset declaration (which must stay in the first 1024
   // bytes); other gates own the end of head (the visible-FAQ schema stays last).
   const charset = base.match(/<meta charset="[^"]*">/i);
@@ -132,7 +135,7 @@ async function main() {
   for (const route of targets) {
     const file = path.join(options.publicDir, route, 'index.html');
     const html = await fs.readFile(file, 'utf8');
-    const next = injectHeader(html);
+    const next = injectHeader(html, route);
     if (next == null) { unsupported.push(route); continue; }
     if (next === html) continue;
     changed += 1;

@@ -21,6 +21,10 @@
  * pages drop it after mount, like the existing "Learn more" section); its job
  * is crawlable link equity, not UI.
  *
+ * Links to appraisily.com stay canonical (no utm parameters): its robots.txt
+ * blocks tagged URLs, so tagged links pass no crawlable equity. Attribution comes
+ * from the data-* attributes and the click-time stamps of the static telemetry.
+ *
  * Idempotent: re-running replaces the existing block rather than stacking.
  *
  *   node scripts/inject-near-me-hub-bridge.mjs --check
@@ -70,24 +74,19 @@ const NATIONAL_PAGES = [
     relPath: ['art-appraisers-near-me', 'index.html'],
     slug: 'art-appraisers-near-me',
     hubKeys: CITY_HUB_KEYS,
-    content: 'national-art',
   },
   {
     relPath: ['antique-appraisers-near-me', 'index.html'],
     slug: 'antique-appraisers-near-me',
     hubKeys: GUIDE_HUB_KEYS,
-    content: 'national-antique',
   },
 ];
 
-function hubLink(key, citySlug, content) {
+function hubLink(key) {
   const hub = HUBS[key];
-  const href =
-    `${hub.href}?utm_source=directory&amp;utm_medium=near_me_bridge` +
-    `&amp;utm_campaign=${encodeURIComponent(citySlug)}&amp;utm_content=${content}`;
   return (
     '<a class="block rounded-lg border border-gray-200 bg-white p-4 shadow-sm hover:shadow-md transition-shadow" ' +
-    `href="${href}" data-analytics-event="directory_near_me_bridge_click" data-analytics-destination="${key}" ` +
+    `href="${hub.href}" data-analytics-event="directory_near_me_bridge_click" data-analytics-destination="${key}" ` +
     'data-analytics-location="near-me-hub-bridge">' +
     `<span class="block text-sm font-semibold text-gray-900">${hub.label}</span>` +
     `<span class="mt-1 block text-sm text-gray-700 leading-relaxed">${hub.detail}</span>` +
@@ -95,73 +94,67 @@ function hubLink(key, citySlug, content) {
   );
 }
 
-function buildBlock(citySlug, hubKeys, content) {
+function buildBlock(hubKeys) {
   return (
     `<section ${MARKER} aria-labelledby="near-me-hub-bridge-heading" class="py-8 border-t border-gray-200">` +
     '<h2 id="near-me-hub-bridge-heading" class="text-2xl font-semibold text-gray-900 mb-2">Deciding between a local visit and an online report?</h2>' +
     '<p class="text-gray-700 leading-relaxed mb-5">These short decision guides explain when photos are enough for a signed appraisal and when an in-person specialist is the better path.</p>' +
-    `<div class="grid grid-cols-1 md:grid-cols-3 gap-4">${hubKeys.map((key) => hubLink(key, citySlug, content)).join('')}</div>` +
+    `<div class="grid grid-cols-1 md:grid-cols-3 gap-4">${hubKeys.map(hubLink).join('')}</div>` +
     '</section>\n\n    '
   );
 }
 
 // Repeated-text step 2 (13 Nov 2026): on city pages the bridge keeps its three hub links
-// (link equity, same UTM and analytics attributes) without the card descriptions.
+// (link equity, same analytics attributes) without the card descriptions.
 // Held pages (choice pilot Chicago/Baltimore, Houston held state) keep the full block;
 // appraisal guides and the national pages are unchanged.
 export const FULL_CITY_BRIDGE_SLUGS = new Set(['chicago', 'baltimore', 'houston']);
 
-function compactHubLink(key, citySlug, content) {
+function compactHubLink(key) {
   const hub = HUBS[key];
-  const href =
-    `${hub.href}?utm_source=directory&amp;utm_medium=near_me_bridge` +
-    `&amp;utm_campaign=${encodeURIComponent(citySlug)}&amp;utm_content=${content}`;
   return (
-    `<a class="text-blue-700 underline underline-offset-2" href="${href}" data-analytics-event="directory_near_me_bridge_click" ` +
+    `<a class="text-blue-700 underline underline-offset-2" href="${hub.href}" data-analytics-event="directory_near_me_bridge_click" ` +
     `data-analytics-destination="${key}" data-analytics-location="near-me-hub-bridge">${hub.label}</a>`
   );
 }
 
-export function buildCompactCityBlock(citySlug, hubKeys, content) {
+export function buildCompactCityBlock(hubKeys) {
   return (
     `<section ${MARKER} aria-labelledby="near-me-hub-bridge-heading" class="py-6 border-t border-gray-200">` +
     '<h2 id="near-me-hub-bridge-heading" class="text-lg font-semibold text-gray-900 mb-2">Local visit or online report?</h2>' +
-    `<p class="text-gray-700">Decision guides: ${hubKeys.map((key) => compactHubLink(key, citySlug, content)).join(' · ')}</p>` +
+    `<p class="text-gray-700">Decision guides: ${hubKeys.map(compactHubLink).join(' · ')}</p>` +
     '</section>\n\n    '
   );
 }
 
-function nationalHubCard(key, citySlug, content) {
+function nationalHubCard(key) {
   const hub = HUBS[key];
-  const href =
-    `${hub.href}?utm_source=directory&amp;utm_medium=near_me_bridge` +
-    `&amp;utm_campaign=${encodeURIComponent(citySlug)}&amp;utm_content=${content}`;
   return (
     '<article class="city-card">' +
     `<h3>${hub.label}</h3>` +
     `<p>${hub.detail}</p>` +
-    `<a href="${href}" data-analytics-event="directory_near_me_bridge_click" data-analytics-destination="${key}" ` +
+    `<a href="${hub.href}" data-analytics-event="directory_near_me_bridge_click" data-analytics-destination="${key}" ` +
     'data-analytics-location="near-me-hub-bridge">Open the decision guide</a>' +
     '</article>'
   );
 }
 
-function buildNationalBlock(citySlug, hubKeys, content) {
+function buildNationalBlock(hubKeys) {
   return (
     `<section ${MARKER} class="card section" aria-labelledby="near-me-hub-bridge-heading">` +
     '<h2 id="near-me-hub-bridge-heading" style="margin-top: 0;">Deciding between a local visit and an online report?</h2>' +
     '<p style="margin: 0 0 16px; color: #1c1917; line-height: 1.7;">These short decision guides explain when photos are enough for a signed appraisal and when an in-person specialist is the better path.</p>' +
-    `<div class="grid">${hubKeys.map((key) => nationalHubCard(key, citySlug, content)).join('')}</div>` +
+    `<div class="grid">${hubKeys.map(nationalHubCard).join('')}</div>` +
     '</section>\n\n      '
   );
 }
 
-function injectInto(html, citySlug, anchorRes, hubKeys, content, blockBuilder = buildBlock) {
+function injectInto(html, anchorRes, hubKeys, blockBuilder = buildBlock) {
   const stripped = html.replace(BLOCK_RE, '');
   for (const anchorRe of anchorRes) {
     const match = stripped.match(anchorRe);
     if (!match) continue;
-    const block = blockBuilder(citySlug, hubKeys, content);
+    const block = blockBuilder(hubKeys);
     return { html: stripped.replace(anchorRe, `${block}${match[0]}`), missingAnchor: false };
   }
   return { html, missingAnchor: true };
@@ -197,19 +190,15 @@ async function main() {
     if (!entry.isDirectory()) continue;
     targets.push({
       filePath: path.join(locationRoot, entry.name, 'index.html'),
-      slug: entry.name,
       anchorRes: CITY_ANCHOR_RES,
       hubKeys: CITY_HUB_KEYS,
-      content: 'hub',
       id: entry.name,
       blockBuilder: FULL_CITY_BRIDGE_SLUGS.has(entry.name) ? buildBlock : buildCompactCityBlock,
     });
     targets.push({
       filePath: path.join(locationRoot, entry.name, 'appraisal-guide', 'index.html'),
-      slug: entry.name,
       anchorRes: [GUIDE_ANCHOR_RE],
       hubKeys: GUIDE_HUB_KEYS,
-      content: 'guide',
       id: `${entry.name}/appraisal-guide`,
       blockBuilder: buildBlock,
     });
@@ -218,10 +207,8 @@ async function main() {
   for (const page of NATIONAL_PAGES) {
     targets.push({
       filePath: path.join(options.publicDir, ...page.relPath),
-      slug: page.slug,
       anchorRes: [NATIONAL_ANCHOR_RE],
       hubKeys: page.hubKeys,
-      content: page.content,
       id: page.slug,
       blockBuilder: buildNationalBlock,
     });
@@ -237,10 +224,8 @@ async function main() {
     total += 1;
     const { html: rewritten, missingAnchor } = injectInto(
       html,
-      target.slug,
       target.anchorRes,
       target.hubKeys,
-      target.content,
       target.blockBuilder || buildBlock,
     );
     if (missingAnchor) {

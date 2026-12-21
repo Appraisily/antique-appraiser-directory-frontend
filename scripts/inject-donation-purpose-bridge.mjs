@@ -44,10 +44,8 @@ function escapeHtml(value) {
 function buildBlock(cityName, citySlug) {
   const city = escapeHtml(cityName);
   const indefiniteArticle = /^[aeiou]/i.test(cityName) ? 'an' : 'a';
-  const href =
-    'https://appraisily.com/qualified-appraisals' +
-    `?utm_source=directory&amp;utm_medium=donation_purpose&amp;utm_campaign=${encodeURIComponent(citySlug)}` +
-    '&amp;utm_content=donation_report';
+  // Canonical, no utm parameters: appraisily.com/robots.txt blocks tagged URLs.
+  const href = 'https://appraisily.com/qualified-appraisals';
   const localOption = REVIEWED_ZERO_LOCAL_ROUTES.has(citySlug)
     ? ` for the online option. No ${city} provider profile is currently listed; <a href="/location/" class="font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-800">browse all published locations</a> when an in-person inspection or specific credentials are required.`
     : ` for the online option, or contact ${indefiniteArticle} ${city} appraiser from the listings ${REVIEWED_LOCAL_FIRST_ROUTES.has(citySlug) ? 'on this page' : 'below'} when an in-person inspection or specific credentials are required.`;

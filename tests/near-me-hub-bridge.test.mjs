@@ -47,7 +47,9 @@ test('national leftover near-me pages receive hub bridges and stay idempotent', 
     assert.ok(art.includes('https://appraisily.com/art-appraiser-near-me'));
     assert.ok(art.includes('https://appraisily.com/online-appraiser-near-me'));
     assert.ok(art.includes('https://appraisily.com/insurance-appraiser-near-me'));
-    assert.ok(!art.includes('https://appraisily.com/antique-appraiser-near-me?'));
+    assert.ok(!art.includes('https://appraisily.com/antique-appraiser-near-me"'));
+    assert.ok(art.includes('href="https://appraisily.com/art-appraiser-near-me" data-analytics-event="directory_near_me_bridge_click"'));
+    assert.doesNotMatch(art + antique, /utm_/);
     assert.ok(antique.includes('https://appraisily.com/antique-appraiser-near-me'));
     assert.ok(antique.includes('https://appraisily.com/art-appraiser-near-me'));
     assert.equal((art.match(/data-appraisily-near-me-hub-bridge="1"/g) || []).length, 1);

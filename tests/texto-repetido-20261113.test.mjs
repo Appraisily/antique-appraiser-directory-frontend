@@ -100,7 +100,7 @@ test('sitemap exclusion: the 18 guides leave sitemap.xml; the other guides and c
     assert.ok(cityNoindex || sitemapUrls.has(`${ORIGIN}/location/${slug}/`), `${slug} city page left the sitemap`);
   }
   const guidesInSitemap = [...sitemapUrls].filter((url) => url.endsWith('/appraisal-guide/'));
-  assert.equal(guidesInSitemap.length, 69, '87 guides minus the 18');
+  assert.equal(guidesInSitemap.length, 75, '93 guides minus the 18');
   for (const url of sitemapUrls) {
     const html = fs.readFileSync(path.join(publicDir, new URL(url).pathname, 'index.html'), 'utf8');
     assert.doesNotMatch(html, /<meta\s+name=["']robots["'][^>]*noindex/i, `${url} is noindex but in the sitemap`);

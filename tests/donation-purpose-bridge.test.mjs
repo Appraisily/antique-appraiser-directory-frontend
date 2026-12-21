@@ -45,6 +45,8 @@ test('injector derives safe human city names from route slugs and remains idempo
         assert.doesNotMatch(html, /contact an Indianapolis appraiser/);
       }
       assert.doesNotMatch(html, /&amp;amp;/);
+      assert.ok(html.includes('href="https://appraisily.com/qualified-appraisals"'), html);
+      assert.doesNotMatch(html, /utm_/);
     }
 
     const check = runInjector(publicDir, '--check');
@@ -68,7 +70,7 @@ test('reviewed local-first page preserves its exact bridge below the provider re
     assert.match(block, /listings on this page/);
     fs.writeFileSync(file, html.replace(block, '').replace('</main>', `${block}</main>`));
     assert.equal(runInjector(publicDir, '--check').status, 0);
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('qualified-appraisals?', 'broken?'));
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('qualified-appraisals"', 'broken"'));
     assert.equal(runInjector(publicDir, '--check').status, 1, 'malformed bridge must still fail');
   } finally {
     fs.rmSync(publicDir, { recursive: true, force: true });

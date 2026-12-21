@@ -97,7 +97,7 @@ test('city metadata promises only what the page shows, and stated counts match l
 });
 
 test('city guides state the provider count their city page actually links', () => {
-  assert.equal(guides.length, 87);
+  assert.equal(guides.length, 93); // 87 plus the six listed on 21 Dec 2026
   // Some guides belong to city documents outside the sitemap; count those too.
   const cityCount = (route) => {
     const dom = load(route);

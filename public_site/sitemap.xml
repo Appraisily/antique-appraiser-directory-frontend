@@ -1710,6 +1710,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://antique-appraiser-directory.appraisily.com/location/detroit/appraisal-guide/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://antique-appraiser-directory.appraisily.com/location/edmonton/</loc>
     <lastmod>2026-05-15</lastmod>
     <changefreq>weekly</changefreq>
@@ -1844,6 +1850,18 @@
   <url>
     <loc>https://antique-appraiser-directory.appraisily.com/location/kitchener/appraisal-guide/</loc>
     <lastmod>2026-05-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://antique-appraiser-directory.appraisily.com/location/las-vegas/appraisal-guide/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://antique-appraiser-directory.appraisily.com/location/lexington/appraisal-guide/</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -2016,6 +2034,18 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://antique-appraiser-directory.appraisily.com/location/oklahoma-city/appraisal-guide/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://antique-appraiser-directory.appraisily.com/location/omaha/appraisal-guide/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://antique-appraiser-directory.appraisily.com/location/ottawa/</loc>
     <lastmod>2026-05-15</lastmod>
     <changefreq>weekly</changefreq>
@@ -2174,6 +2204,12 @@
   <url>
     <loc>https://antique-appraiser-directory.appraisily.com/location/san-antonio/appraisal-guide/</loc>
     <lastmod>2026-05-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://antique-appraiser-directory.appraisily.com/location/san-diego/appraisal-guide/</loc>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

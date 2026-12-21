@@ -66,6 +66,11 @@ function extractBridge(html) {
   return { count: markerIndexes.length, html: html.slice(start, close + '</section>'.length) };
 }
 
+// These blocks link the same canonical destinations and are gated by their own
+// injectors (--check), so the direct-link count below covers the rest of the page.
+const INJECTED_BLOCKS_RE =
+  /<section\b[^>]*\sdata-appraisily-(?:directory-intent-chooser|donation-purpose-bridge|near-me-hub-bridge)=["']1["'][\s\S]*?<\/section>/gi;
+
 function extractAnchors(html) {
   const anchors = [];
   const expression = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
@@ -220,8 +225,9 @@ function run() {
       );
     }
 
+    const ownHtml = html.replace(INJECTED_BLOCKS_RE, '');
     for (const [key, destination] of Object.entries(manifest.destinations)) {
-      const occurrences = html.split(`href="${destination.href}"`).length - 1;
+      const occurrences = ownHtml.split(`href="${destination.href}"`).length - 1;
       const expected = page.targets.includes(key) ? 1 : 0;
       if (occurrences !== expected) {
         failures.push(`${page.path}: expected ${expected} direct ${key} link(s), found ${occurrences}`);
