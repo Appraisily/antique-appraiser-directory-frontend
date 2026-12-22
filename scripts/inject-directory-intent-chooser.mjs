@@ -50,17 +50,15 @@ function titleCaseSlug(slug) {
   return slug.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
-function taggedUrl(pathname, campaign, content, extra = '') {
-  return (
-    `https://appraisily.com${pathname}` +
-    `?utm_source=directory&amp;utm_medium=intent_chooser` +
-    `&amp;utm_campaign=${encodeURIComponent(campaign)}` +
-    `&amp;utm_content=${content}${extra}`
-  );
+// Canonical appraisily.com links, no utm parameters: that host's robots.txt blocks
+// tagged URLs. Attribution comes from data-gtm-* and the click-time stamps of the
+// static telemetry. `query` is only for parameters the destination needs.
+function mainSiteUrl(pathname, query = '') {
+  return `https://appraisily.com${pathname}${query}`;
 }
 
 function nofollowAttr(href) {
-  return /^https:\/\/appraisily\.com\/(?:start|insurance|screener)\?/i.test(String(href || '')) ? ' rel="nofollow"' : '';
+  return /^https:\/\/appraisily\.com\/(?:start|insurance|screener)(?:\?|$)/i.test(String(href || '')) ? ' rel="nofollow"' : '';
 }
 
 function cityCard(title, copy, href, kind, cta) {
@@ -123,7 +121,6 @@ function inlineLink(label, href, kind, placement) {
 
 export function buildCompactCityBlock(cityName, citySlug, facts) {
   const city = escapeHtml(cityName);
-  const campaign = citySlug;
   const state = localCardState(citySlug, facts);
   const n = facts?.listings;
   const specialistWord = facts?.specialists === 1 ? 'specialist' : 'specialists';
@@ -137,15 +134,15 @@ export function buildCompactCityBlock(cityName, citySlug, facts) {
     `<section ${MARKER} aria-labelledby="intent-chooser-heading" class="mb-8 rounded-xl border border-slate-200 bg-white p-5">` +
     `<h2 id="intent-chooser-heading" class="text-xl font-bold text-slate-950">Next step in ${city}</h2>` +
     '<div class="mt-3 flex flex-wrap gap-2">' +
-    chooserLink('Start a paid online appraisal', taggedUrl('/start', campaign, 'signed_report', '&amp;service=regular'), 'signed_report', 'intent_chooser', true) +
+    chooserLink('Start a paid online appraisal', mainSiteUrl('/start', '?service=regular'), 'signed_report', 'intent_chooser', true) +
     chooserLink(localCta, localHref, 'local_specialist', 'intent_chooser') +
-    chooserLink('Try a first look (not an appraisal)', taggedUrl('/screener', campaign, 'screener'), 'screener', 'intent_chooser') +
+    chooserLink('Try a first look (not an appraisal)', mainSiteUrl('/screener'), 'screener', 'intent_chooser') +
     '</div>' +
     '<p class="mt-3 text-sm text-slate-700">By need: ' +
-    inlineLink('inherited', taggedUrl('/inherited-objects', campaign, 'inherited'), 'inherited', 'intent_occasion') + ' · ' +
-    inlineLink('insurance', taggedUrl('/insurance', campaign, 'insurance'), 'insurance', 'intent_occasion') + ' · ' +
-    inlineLink('donation', taggedUrl('/qualified-appraisals', campaign, 'donation'), 'donation', 'intent_occasion') + ' · ' +
-    inlineLink('sample signed report', taggedUrl('/sample-reports/professional', campaign, 'sample_report'), 'sample_report', 'sample_proof') +
+    inlineLink('inherited', mainSiteUrl('/inherited-objects'), 'inherited', 'intent_occasion') + ' · ' +
+    inlineLink('insurance', mainSiteUrl('/insurance'), 'insurance', 'intent_occasion') + ' · ' +
+    inlineLink('donation', mainSiteUrl('/qualified-appraisals'), 'donation', 'intent_occasion') + ' · ' +
+    inlineLink('sample signed report', mainSiteUrl('/sample-reports/professional'), 'sample_report', 'sample_proof') +
     '</p>' +
     '</section>\n      '
   );
@@ -154,7 +151,6 @@ export function buildCompactCityBlock(cityName, citySlug, facts) {
 function buildCityBlock(cityName, citySlug, facts) {
   if (!FULL_CHOOSER_SLUGS.has(citySlug)) return buildCompactCityBlock(cityName, citySlug, facts);
   const city = escapeHtml(cityName);
-  const campaign = citySlug;
   const state = localCardState(citySlug, facts);
   const specialistWord = facts?.specialists === 1 ? 'specialist' : 'specialists';
   const localHref = { none: '/location/', specialists: '#fine-art-specialists', listings: '#local-appraisers' }[state];
@@ -169,9 +165,9 @@ function buildCityBlock(cityName, citySlug, facts) {
     specialists: `See the listed ${specialistWord}`,
     listings: 'Jump to local listings',
   }[state];
-  const signedHref = taggedUrl('/start', campaign, 'signed_report', '&amp;service=regular');
-  const screenerHref = taggedUrl('/screener', campaign, 'screener');
-  const sampleHref = taggedUrl('/sample-reports/professional', campaign, 'sample_report');
+  const signedHref = mainSiteUrl('/start', '?service=regular');
+  const screenerHref = mainSiteUrl('/screener');
+  const sampleHref = mainSiteUrl('/sample-reports/professional');
 
   return (
     `<section ${MARKER} aria-labelledby="intent-chooser-heading" class="mb-8 rounded-xl border border-slate-200 bg-white p-6">` +
@@ -199,19 +195,19 @@ function buildCityBlock(cityName, citySlug, facts) {
     occasionLink(
       'Inherited an object',
       'Get a usable signed report without a house visit.',
-      taggedUrl('/inherited-objects', campaign, 'inherited'),
+      mainSiteUrl('/inherited-objects'),
       'inherited',
     ) +
     occasionLink(
       'Need it for insurance',
       'Replacement-value documentation for coverage or claims.',
-      taggedUrl('/insurance', campaign, 'insurance'),
+      mainSiteUrl('/insurance'),
       'insurance',
     ) +
     occasionLink(
       'Donating an item',
       'See the donation report and what it covers.',
-      taggedUrl('/qualified-appraisals', campaign, 'donation'),
+      mainSiteUrl('/qualified-appraisals'),
       'donation',
     ) +
     '</div>' +
@@ -222,7 +218,7 @@ function buildCityBlock(cityName, citySlug, facts) {
   );
 }
 
-function buildHomeSupplement(campaign) {
+function buildHomeSupplement() {
   return (
     `<section ${MARKER} aria-labelledby="intent-chooser-heading" class="mt-5 max-w-3xl rounded-lg border border-slate-200 bg-white p-5">` +
     '<h2 id="intent-chooser-heading" class="text-xl font-semibold text-gray-900">What do you need from this directory?</h2>' +
@@ -231,24 +227,24 @@ function buildHomeSupplement(campaign) {
     occasionLink(
       'Inherited an object',
       'Get a usable signed report without a house visit.',
-      taggedUrl('/inherited-objects', campaign, 'inherited'),
+      mainSiteUrl('/inherited-objects'),
       'inherited',
     ) +
     occasionLink(
       'Need it for insurance',
       'Replacement-value documentation for coverage or claims.',
-      taggedUrl('/insurance', campaign, 'insurance'),
+      mainSiteUrl('/insurance'),
       'insurance',
     ) +
     occasionLink(
       'Donating an item',
       'See the donation report and what it covers.',
-      taggedUrl('/qualified-appraisals', campaign, 'donation'),
+      mainSiteUrl('/qualified-appraisals'),
       'donation',
     ) +
     '</div>' +
     '<p class="mt-4 text-sm text-gray-700"><a class="font-semibold text-blue-700 underline" ' +
-    `href="${taggedUrl('/sample-reports/professional', campaign, 'sample_report')}" ` +
+    `href="${mainSiteUrl('/sample-reports/professional')}" ` +
     'data-gtm-event="directory_cta" data-cta-kind="sample_report" data-gtm-placement="sample_proof">' +
     'See a sample signed report</a>.</p>' +
     '</section>'
@@ -262,17 +258,17 @@ function indexLink(label, href, kind, placement) {
   );
 }
 
-function buildLocationIndexSupplement(campaign) {
+function buildLocationIndexSupplement() {
   return (
     `<section ${MARKER} class="card" aria-labelledby="intent-chooser-heading" style="margin-top:16px;">` +
     '<h2 id="intent-chooser-heading" style="margin:0 0 10px;font-size:18px;">What do you need from this directory?</h2>' +
     '<p style="margin:0 0 12px;">Pick a city when you need a local specialist. Use Appraisily when photos and documentation are sufficient for a signed written report.</p>' +
     '<p style="display:flex;flex-wrap:wrap;gap:12px;margin:0;">' +
-    indexLink('Inherited an object', taggedUrl('/inherited-objects', campaign, 'inherited'), 'inherited', 'intent_occasion') +
-    indexLink('Need it for insurance', taggedUrl('/insurance', campaign, 'insurance'), 'insurance', 'intent_occasion') +
-    indexLink('Donating an item', taggedUrl('/qualified-appraisals', campaign, 'donation'), 'donation', 'intent_occasion') +
-    indexLink('See a sample signed report', taggedUrl('/sample-reports/professional', campaign, 'sample_report'), 'sample_report', 'sample_proof') +
-    indexLink('Start a paid online appraisal', taggedUrl('/start', campaign, 'signed_report', '&amp;service=regular'), 'signed_report', 'intent_chooser') +
+    indexLink('Inherited an object', mainSiteUrl('/inherited-objects'), 'inherited', 'intent_occasion') +
+    indexLink('Need it for insurance', mainSiteUrl('/insurance'), 'insurance', 'intent_occasion') +
+    indexLink('Donating an item', mainSiteUrl('/qualified-appraisals'), 'donation', 'intent_occasion') +
+    indexLink('See a sample signed report', mainSiteUrl('/sample-reports/professional'), 'sample_report', 'sample_proof') +
+    indexLink('Start a paid online appraisal', mainSiteUrl('/start', '?service=regular'), 'signed_report', 'intent_chooser') +
     '</p>' +
     '</section>'
   );
@@ -363,11 +359,11 @@ async function main() {
   const extraPages = [
     {
       relative: 'index.html',
-      inject: (html) => injectAfterMatch(html, HOME_BRIDGE_CLOSE_RE, buildHomeSupplement('antique-directory')),
+      inject: (html) => injectAfterMatch(html, HOME_BRIDGE_CLOSE_RE, buildHomeSupplement()),
     },
     {
       relative: 'location/index.html',
-      inject: (html) => injectAfterMatch(html, LOCATION_INDEX_BRIDGE_CLOSE_RE, buildLocationIndexSupplement('location-index')),
+      inject: (html) => injectAfterMatch(html, LOCATION_INDEX_BRIDGE_CLOSE_RE, buildLocationIndexSupplement()),
     },
   ];
 

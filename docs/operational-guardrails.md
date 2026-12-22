@@ -39,7 +39,9 @@ This repo uses the same deployment discipline as the art directory.
   `data-gtm-surface`.
 
 - Sitemap-listed Screener links carry `directory_cta`, `data-cta-kind="screener"`
-  and `data-gtm-placement` equal to their `utm_medium`. Every outbound link on a
+  and `data-gtm-placement` equal to their `utm_medium` when they have one (the
+  intent chooser, donation and near-me bridges link canonical URLs without utm
+  parameters: `appraisily.com/robots.txt` blocks tagged ones). Every outbound link on a
   sitemap profile carries `directory_cta` with `data-cta-kind="provider_website"`
   (the provider's own site) or `provider_source` (a third-party source such as
   BBB or MapQuest) and a placement (`contact_card`, `profile_image`,

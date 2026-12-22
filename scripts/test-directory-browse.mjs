@@ -14,6 +14,12 @@ for (const page of ['appraiser', 'location']) {
   const rows = [...d.querySelectorAll('[data-browse-item]')];
   const expected = page === 'appraiser' ? feed.length : art ? 78 : 101;
   for (const link of d.querySelectorAll('a[data-cta-kind="signed_report"]')) {
+    // Chooser links are canonical (no utm); their source is the data-* annotation plus the click-time stamp.
+    if (link.closest('[data-appraisily-directory-intent-chooser="1"]')) {
+      assert.equal(link.dataset.gtmEvent, 'directory_cta', 'Chooser report handoffs stay annotated');
+      assert.equal(link.dataset.gtmPlacement, 'intent_chooser', 'Chooser report handoffs name their placement');
+      continue;
+    }
     assert.ok(new URL(link.href).searchParams.get('utm_source'), 'Report handoffs retain an explicit source');
   }
   assert.equal(rows.length, expected);
